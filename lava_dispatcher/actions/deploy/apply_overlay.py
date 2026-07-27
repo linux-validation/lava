@@ -1367,7 +1367,10 @@ class ApplyQDLOverlay(Action):
         dest.parent.mkdir(parents=True, exist_ok=True)
 
         # ToDo: take compression from download action?
+        self.logger.info("Decompressing %s", qcomflash)
         out_path = decompress_file(qcomflash, "gz")
+
+        self.logger.info("Extracting %s to %s", out_path, qdl_dir)
         untar_file(out_path, qdl_dir)
 
         if not os.path.isfile(f"{qdl_dir}/{self.rootfs_image}"):
