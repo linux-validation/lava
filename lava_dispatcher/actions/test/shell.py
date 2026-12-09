@@ -148,6 +148,9 @@ class TestShellAction(ReportMixin):
         self.pattern = PatternFixup(testdef=None, count=0)
         self.current_run = None
         self.device_commands = False
+        # Whether a test has driven the device's KVM, so that teardown
+        # releases what it may have left held or inserted.
+        self.kvm_used = False
 
     def _reset_patterns(self):
         # Extend the list of patterns when creating subclasses.
@@ -608,13 +611,15 @@ class TestShellAction(ReportMixin):
             "<LAVA_KVM_ACK %s %d>" % (action, ret), delay=self.character_delay
         )
 
-    def run_kvm_action(self, action, encoded_arguments) -> int:
-        """Run what lava-kvm asked for on the worker's KVM client. See
-        lava_dispatcher.kvm_client."""
-        # The KVM client knows the device by its name, unless the device
-        # dictionary gives another with kvm_target. It talks to the worker's
-        # own koid, unless the device dictionary names another with
-        # koidaemon_host.
+    def kvm_client(self) -> tuple[str, str | None, str | None]:
+        """The worker's KVM client, the name it knows the device by, and the
+        URL of the koid serving the device's KVM when it is not the
+        worker's own.
+
+        The device's name is its own, unless the device dictionary gives
+        another with kvm_target, and the client talks to the worker's own
+        koid, unless the device dictionary names another with
+        koidaemon_host."""
         kvm = self.job.device.get("kvm") or {}
         target = kvm.get("target") or self.job.device.get("hostname")
         url = None
@@ -625,6 +630,12 @@ class TestShellAction(ReportMixin):
         kvm_command = self.job.parameters.get("dispatcher", {}).get(
             "kvm_command", kvm_client.DEFAULT_KVM_COMMAND
         )
+        return kvm_command, target, url
+
+    def run_kvm_action(self, action, encoded_arguments) -> int:
+        """Run what lava-kvm asked for on the worker's KVM client. See
+        lava_dispatcher.kvm_client."""
+        kvm_command, target, url = self.kvm_client()
         if not target:
             self.logger.error("This device has no name to give the KVM client")
             return 1
@@ -649,6 +660,7 @@ class TestShellAction(ReportMixin):
             output_dir = self.mkdtemp()
             arguments = [*arguments, os.path.join(output_dir, f"{request.label}.png")]
         self.logger.info("KVM %s", action)
+        self.kvm_used = True
         try:
             ret = self.run_cmd(
                 kvm_client.client_command(kvm_command, target, arguments, url),
@@ -658,6 +670,31 @@ class TestShellAction(ReportMixin):
             if output_dir is not None:
                 self.attach_files(output_dir, "kvm_snapshot", self.definition or "lava")
         return 1 if ret is None else ret
+
+    def before_power_off(self) -> bool:
+        """
+        Called by the finalize action, also when the job failed or was
+        canceled. A test may have left a key or button held, or an image
+        inserted, on the KVM: let go of all of it, so that the next job on
+        this device, or other devices sharing the KVM, do not start with it.
+
+        Returns False: releasing is quick, and leaves nothing for finalize
+        to wait for.
+        """
+        if not self.kvm_used:
+            return False
+        self.kvm_used = False
+        kvm_command, target, url = self.kvm_client()
+        if not target:
+            return False
+        self.logger.info("KVM release")
+        ret = self.run_cmd(
+            kvm_client.client_command(kvm_command, target, ["release"], url),
+            allow_fail=True,
+        )
+        if ret != 0:
+            self.logger.warning("Failed to release the KVM: %s", ret)
+        return False
 
     def find_download(self, name: str) -> Path | None:
         """A file the job downloaded, or a docker test shell left in

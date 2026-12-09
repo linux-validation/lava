@@ -15,6 +15,7 @@ from lava_common.exceptions import TestError
 from lava_dispatcher.actions.test.docker import DockerTestShell
 from lava_dispatcher.actions.test.multinode import MultinodeMixin
 from lava_dispatcher.actions.test.shell import TestShellAction
+from lava_dispatcher.power import FinalizeAction
 from tests.lava_dispatcher.test_basic import Factory
 
 
@@ -685,3 +686,105 @@ def test_kvm_storage_eject(kvm_shell, mocker):
     run_cmd = mocker.patch.object(kvm_shell, "run_cmd", return_value=0)
     kvm_shell.signal_kvm(MagicMock(), kvm_signal("storage-eject"))
     assert run_cmd.call_args.args[0][-2:] == ["storage", "eject"]
+
+
+def test_kvm_released_before_power_off(kvm_shell, mocker):
+    run_cmd = mocker.patch.object(kvm_shell, "run_cmd", return_value=0)
+    kvm_shell.signal_kvm(MagicMock(), kvm_signal("key-down", "shift"))
+    run_cmd.reset_mock()
+
+    assert kvm_shell.before_power_off() is False
+
+    run_cmd.assert_called_once_with(
+        ["koictl", "--socket", "/s", "-t", "board-a", "release"], allow_fail=True
+    )
+
+
+def test_kvm_released_once(kvm_shell, mocker):
+    run_cmd = mocker.patch.object(kvm_shell, "run_cmd", return_value=0)
+    kvm_shell.signal_kvm(MagicMock(), kvm_signal("press", "f2"))
+    run_cmd.reset_mock()
+
+    kvm_shell.before_power_off()
+    kvm_shell.before_power_off()
+
+    run_cmd.assert_called_once()
+
+
+def test_kvm_released_even_if_the_request_failed(kvm_shell, mocker):
+    # A request the client failed may still have left something held.
+    run_cmd = mocker.patch.object(kvm_shell, "run_cmd", return_value=3)
+    kvm_shell.signal_kvm(MagicMock(), kvm_signal("mouse-down"))
+    run_cmd.reset_mock()
+
+    assert kvm_shell.before_power_off() is False
+
+    assert run_cmd.call_args.args[0][-1] == "release"
+
+
+def test_kvm_not_released_when_never_used(kvm_shell, mocker):
+    run_cmd = mocker.patch.object(kvm_shell, "run_cmd")
+
+    assert kvm_shell.before_power_off() is False
+
+    run_cmd.assert_not_called()
+
+
+def test_kvm_not_released_after_an_invalid_request(kvm_shell, mocker):
+    # The request never reached the client, so nothing can be held.
+    run_cmd = mocker.patch.object(kvm_shell, "run_cmd")
+    kvm_shell.signal_kvm(MagicMock(), kvm_signal("reboot"))
+
+    kvm_shell.before_power_off()
+
+    run_cmd.assert_not_called()
+
+
+def test_kvm_release_uses_the_kvm_target(kvm_shell, mocker):
+    kvm_shell.job.device["kvm"] = {"target": "port-3"}
+    run_cmd = mocker.patch.object(kvm_shell, "run_cmd", return_value=0)
+    kvm_shell.signal_kvm(MagicMock(), kvm_signal("press", "f2"))
+    run_cmd.reset_mock()
+
+    kvm_shell.before_power_off()
+
+    assert run_cmd.call_args.args[0][-3:] == ["-t", "port-3", "release"]
+
+
+def test_kvm_release_failure_is_only_a_warning(kvm_shell, mocker):
+    run_cmd = mocker.patch.object(kvm_shell, "run_cmd", return_value=0)
+    kvm_shell.signal_kvm(MagicMock(), kvm_signal("press", "f2"))
+    run_cmd.return_value = 2
+    warning = mocker.patch.object(kvm_shell.logger, "warning")
+
+    assert kvm_shell.before_power_off() is False
+
+    warning.assert_called_once()
+
+
+def test_kvm_released_by_finalize(kvm_shell, mocker):
+    run_cmd = mocker.patch.object(kvm_shell, "run_cmd", return_value=0)
+    kvm_shell.signal_kvm(MagicMock(), kvm_signal("press", "f2"))
+    run_cmd.reset_mock()
+    assert kvm_shell in list(kvm_shell.job.pipeline._iter_actions())
+
+    FinalizeAction(kvm_shell.job).before_power_off()
+
+    assert run_cmd.call_args.args[0][-1] == "release"
+
+
+def test_kvm_release_reaches_a_remote_koidaemon(kvm_shell, mocker):
+    kvm_shell.job.device["kvm"] = {"koidaemon_host": "kvm-host-01"}
+    run_cmd = mocker.patch.object(kvm_shell, "run_cmd", return_value=0)
+    kvm_shell.signal_kvm(MagicMock(), kvm_signal("press", "f2"))
+    run_cmd.reset_mock()
+
+    kvm_shell.before_power_off()
+
+    assert run_cmd.call_args.args[0][-5:] == [
+        "--url",
+        "http://kvm-host-01:8470",
+        "-t",
+        "board-a",
+        "release",
+    ]
