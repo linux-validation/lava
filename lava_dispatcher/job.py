@@ -19,6 +19,7 @@ from lava_common.constants import CLEANUP_TIMEOUT
 from lava_common.exceptions import JobError, LAVABug, LAVAError
 from lava_common.log import YAMLLogger
 from lava_common.version import __version__
+from lava_dispatcher.attachments import Attachments
 from lava_dispatcher.logical import PipelineContext
 from lava_dispatcher.protocols.multinode import (  # pylint: disable=unused-import
     MultinodeProtocol,
@@ -72,6 +73,8 @@ class Job:
         self.base_overrides = {}
         self.started = False
         self.test_info = {}
+        # lava-run points this at the server once it knows the job's token.
+        self.attachments = Attachments(job_id)
 
     @property
     def context(self) -> dict[str, Any]:
