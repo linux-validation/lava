@@ -45,6 +45,11 @@ def device():
         Optional("fastboot_options"): [str],
         Optional("fastboot_via_uboot"): bool,
         Optional("device_info"): [dict],
+        Optional("kvm"): {
+            Optional("target"): str,
+            Optional("koidaemon_host"): str,
+            Optional("koidaemon_port"): int,
+        },
         Optional("static_info"): [dict],
         Optional("storage_info"): [dict],
         Optional("environment"): dict,

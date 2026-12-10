@@ -161,6 +161,82 @@ lava-test-reference <test-case-id> --result <result> --reference <url>
     The URL should be a simple file reference, complex query strings could
     fail to be parsed.
 
+#### lava-kvm
+
+Drive the device's keyboard, mouse and screen through the KVM it is connected
+to. The dispatcher runs the worker's KVM client, koidaemon's `koictl` unless
+the dispatcher configuration names another with `kvm_command`. The client
+knows the device by its LAVA name, or by its
+[`kvm_target`](../../technical-references/configuration/device-dictionary.md#kvm_target).
+The dispatcher runs each request on the worker and `lava-kvm` exits with its
+return code:
+
+```shell
+lava-kvm snapshot [LABEL]           # attach a picture of the screen to the job
+lava-kvm type TEXT                  # type text, with a US keyboard layout
+lava-kvm press KEY...               # e.g. f2, enter, ctrl+alt+delete
+lava-kvm key-down KEY
+lava-kvm key-up KEY
+lava-kvm move X Y                   # screen pixels from the top-left corner
+lava-kvm click [BUTTON] [X Y]       # left, right or middle
+lava-kvm double-click [BUTTON] [X Y]
+lava-kvm mouse-down [BUTTON]
+lava-kvm mouse-up [BUTTON]
+lava-kvm scroll NOTCHES             # positive scrolls up
+lava-kvm storage-insert stick|cdrom IMAGE [writable]
+lava-kvm storage-eject
+```
+
+Each snapshot is attached to the job as `kvm_snapshot-NNN-LABEL.png`, shown in
+the job log where it was taken, with a result of that name in the test
+definition's suite. `lava-kvm` needs `base64` on the device, and must run in
+the foreground of the test shell.
+
+`storage-insert` presents a disk image to the device as a USB stick or a CD
+drive, if the device's KVM can emulate one, replacing whatever it presented
+before. `storage-eject` disconnects it. `IMAGE` is the name of a file the job
+has on the worker: one fetched by a `downloads` deploy, or one a docker test
+shell wrote to `/lava-downloads` (the image can be named that way too, as
+`/lava-downloads/disk.img`). The file is looked for in the test's namespace
+first, then in any other namespace that has exactly one file of that name.
+Only `stick` images can be `writable`.
+
+```yaml
+- deploy:
+    to: downloads
+    namespace: images
+    images:
+      installer:
+        url: https://example.com/installer.iso
+- test:
+    namespace: board
+    definitions:
+    - from: inline
+      name: installer
+      path: inline/installer.yaml
+      repository:
+        metadata:
+          format: Lava-Test Test Definition 1.0
+          name: installer
+        run:
+          steps:
+          - lava-kvm storage-insert cdrom installer.iso
+```
+
+A device that is already running sees a new image as new media in the same
+drive. Whether that drive is a stick or a CD is fixed when the device finds
+the KVM's USB device, normally at boot: to switch between the two, reboot
+the device or have it look for USB devices again.
+
+#### Attaching files
+
+Files left in `$LAVA_OUTPUT_DIR` by a device command (a job `command` action,
+or `lava-device-command` in a docker test) are attached to the job. They are
+uploaded as they are made, shown in the job log, listed by the REST API at
+`jobs/<id>/attachments/`, and each gets a test result. Images are shown in the
+log; other files are linked. The server limits their size and number with
+`ATTACHMENT_MAX_SIZE`, `ATTACHMENT_MAX_TOTAL_SIZE` and `ATTACHMENT_MAX_COUNT`.
+
 #### lava-test-raise
 
 Raise a `TestError` to abort the current test job immediately:

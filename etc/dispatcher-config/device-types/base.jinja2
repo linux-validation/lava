@@ -265,6 +265,20 @@ commands:
 {% endif %}
 {% endblock commands -%}
 
+{% if kvm_target or koidaemon_host %}
+{# The device's target in the worker's KVM client, e.g. a koidaemon target,
+   when it is not the device's own name, and the koidaemon serving the
+   device's KVM, when it is not the worker's own #}
+kvm:
+{% if kvm_target %}
+  target: {{ kvm_target|yaml_quote }}
+{% endif %}
+{% if koidaemon_host %}
+  koidaemon_host: {{ koidaemon_host|yaml_quote }}
+  koidaemon_port: {{ koidaemon_port|default(8470)|int }}
+{% endif %}
+{% endif -%}
+
 {% if device_info %}
 {# LXC support for dynamic devices over usb etc. #}
 {# admins need to ensure that the device dictionary sets this as a list of dictionaries, where each dictionary value can contain keys such as 'board_id', 'usb_vendor_id', 'usb_product_id'  #}

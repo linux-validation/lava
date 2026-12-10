@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import re
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pexpect
@@ -19,6 +20,7 @@ from lava_common.exceptions import (
     LAVATimeoutError,
     TestError,
 )
+from lava_dispatcher import kvm_client
 from lava_dispatcher.action import Pipeline
 from lava_dispatcher.actions.commands import CommandAction
 from lava_dispatcher.actions.test.mixins import ReportMixin
@@ -599,6 +601,96 @@ class TestShellAction(ReportMixin):
         finally:
             self.attach_files(output_dir, name, self.definition or "lava")
 
+    def signal_kvm(self, test_connection, params):
+        action = params[0] if params else ""
+        ret = self.run_kvm_action(action, params[1:])
+        test_connection.sendline(
+            "<LAVA_KVM_ACK %s %d>" % (action, ret), delay=self.character_delay
+        )
+
+    def run_kvm_action(self, action, encoded_arguments) -> int:
+        """Run what lava-kvm asked for on the worker's KVM client. See
+        lava_dispatcher.kvm_client."""
+        # The KVM client knows the device by its name, unless the device
+        # dictionary gives another with kvm_target. It talks to the worker's
+        # own koid, unless the device dictionary names another with
+        # koidaemon_host.
+        kvm = self.job.device.get("kvm") or {}
+        target = kvm.get("target") or self.job.device.get("hostname")
+        url = None
+        if kvm.get("koidaemon_host"):
+            url = kvm_client.koidaemon_url(
+                kvm["koidaemon_host"], kvm.get("koidaemon_port", 8470)
+            )
+        kvm_command = self.job.parameters.get("dispatcher", {}).get(
+            "kvm_command", kvm_client.DEFAULT_KVM_COMMAND
+        )
+        if not target:
+            self.logger.error("This device has no name to give the KVM client")
+            return 1
+        try:
+            request = kvm_client.parse_request(
+                action, kvm_client.decode_arguments(encoded_arguments)
+            )
+        except kvm_client.KVMRequestError as exc:
+            self.logger.error("Invalid KVM request: %s", exc)
+            return 2
+
+        arguments = request.arguments
+        if request.image is not None:
+            image = self.find_download(request.image)
+            if image is None:
+                return 1
+            arguments = [*arguments, str(image)]
+        output_dir = None
+        if request.label is not None:
+            # Snapshots are attached to the job, as results of the test
+            # definition that took them.
+            output_dir = self.mkdtemp()
+            arguments = [*arguments, os.path.join(output_dir, f"{request.label}.png")]
+        self.logger.info("KVM %s", action)
+        try:
+            ret = self.run_cmd(
+                kvm_client.client_command(kvm_command, target, arguments, url),
+                allow_fail=True,
+            )
+        finally:
+            if output_dir is not None:
+                self.attach_files(output_dir, "kvm_snapshot", self.definition or "lava")
+        return 1 if ret is None else ret
+
+    def find_download(self, name: str) -> Path | None:
+        """A file the job downloaded, or a docker test shell left in
+        /lava-downloads: this test's namespace first, then any other that
+        has exactly one file of that name."""
+        downloads = Path(self.job.tmp_dir) / "downloads"
+        namespace = self.parameters.get(
+            "downloads-namespace", self.parameters.get("namespace")
+        )
+        found = []
+        if namespace and (downloads / namespace / name).exists():
+            found = [downloads / namespace / name]
+        elif downloads.is_dir():
+            found = sorted(downloads.glob(f"*/{name}"))
+        if not found:
+            self.logger.error("No file %r in the job's downloads", name)
+            return None
+        if len(found) > 1:
+            self.logger.error(
+                "More than one %r in the job's downloads: %s",
+                name,
+                ", ".join(path.parent.name for path in found),
+            )
+            return None
+
+        # A docker test shell can write to the downloads, so a link out of
+        # them must not take the KVM client anywhere else on the worker.
+        image = found[0].resolve()
+        if not image.is_relative_to(downloads.resolve()) or not image.is_file():
+            self.logger.error("%r is not a file in the job's downloads", name)
+            return None
+        return image
+
     @nottest
     def pattern_test_case(self, test_connection):
         match = test_connection.match
@@ -701,6 +793,8 @@ class TestShellAction(ReportMixin):
                 self.logger.event(" ".join(params))
             elif name == "DEVICECMD":
                 self.signal_device_command(test_connection, params)
+            elif name == "KVM":
+                self.signal_kvm(test_connection, params)
 
             self.signal_director.signal(name, params)
             ret_val = True
