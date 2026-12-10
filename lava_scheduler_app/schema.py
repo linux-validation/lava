@@ -542,6 +542,12 @@ _device_schema = Schema(
         "fastboot_options": [str],
         "fastboot_via_uboot": bool,
         "device_info": [dict],
+        # the device's KVM client target, and the koidaemon serving its KVM
+        "kvm": {
+            Optional("target"): str,
+            Optional("koidaemon_host"): str,
+            Optional("koidaemon_port"): int,
+        },
         "static_info": [dict],
         "storage_info": [dict],
         "environment": dict,
