@@ -72,6 +72,9 @@ class Job:
         # override in use
         self.base_overrides = {}
         self.started = False
+        # Set once the job's own teardown has begun, as opposed to the
+        # cleanup a RetryAction runs between attempts.
+        self.cleaning = False
         self.test_info = {}
         # lava-run points this at the server once it knows the job's token.
         self.attachments = Attachments(job_id)
@@ -243,6 +246,7 @@ class Job:
             self.cleanup(self.connection)
 
     def cleanup(self, connection):
+        self.cleaning = True
         self.timeout.name = "job-cleanup"
         with self.timeout(None, time.monotonic() + CLEANUP_TIMEOUT) as max_end_time:
             return self._cleanup(connection, max_end_time)
