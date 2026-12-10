@@ -19,6 +19,11 @@ from lava_server.files import File
 from linaro_django_xmlrpc.models import ExposedV2API
 
 
+def _byte_count(value):
+    # XML-RPC integers are 32 bits, and byte counts overflow them.
+    return None if value is None else str(value)
+
+
 class SchedulerWorkersAPI(ExposedV2API):
     @check_perm("lava_scheduler_app.add_worker")
     def add(self, hostname, description=None, disabled=False):
@@ -382,7 +387,10 @@ class SchedulerWorkersAPI(ExposedV2API):
 
         Return value
         ------------
-        This function returns an XML-RPC dictionary with worker details
+        This function returns an XML-RPC dictionary with worker details.
+        The byte counts tmp_disk_total, tmp_disk_free, mem_total and
+        mem_available are strings of decimal digits, as XML-RPC integers are
+        32 bits; they are null when the worker has not reported them.
         """
 
         try:
@@ -421,10 +429,10 @@ class SchedulerWorkersAPI(ExposedV2API):
             "load_5": worker.load_5,
             "load_15": worker.load_15,
             "tmp_dir": worker.tmp_dir,
-            "tmp_disk_total": worker.tmp_disk_total,
-            "tmp_disk_free": worker.tmp_disk_free,
-            "mem_total": worker.mem_total,
-            "mem_available": worker.mem_available,
+            "tmp_disk_total": _byte_count(worker.tmp_disk_total),
+            "tmp_disk_free": _byte_count(worker.tmp_disk_free),
+            "mem_total": _byte_count(worker.mem_total),
+            "mem_available": _byte_count(worker.mem_available),
             "default_config": not File("dispatcher", hostname).is_first(),
             "default_env": not File("env", hostname).is_first(),
             "default_env_dut": not File("env-dut", hostname).is_first(),

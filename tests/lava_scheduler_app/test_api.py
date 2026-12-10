@@ -2558,6 +2558,27 @@ def test_workers_show(setup):
 
 
 @pytest.mark.django_db
+def test_workers_show_large_byte_counts(setup):
+    # Byte counts do not fit in an XML-RPC (32 bit) integer.
+    server("admin", "admin").scheduler.workers.add("example.com", "worker", True)
+    Worker.objects.filter(hostname="example.com").update(
+        nproc=4,
+        tmp_disk_total=515191099392,
+        tmp_disk_free=402311561216,
+        mem_total=8198696960,
+        mem_available=7557369856,
+    )
+
+    data = server().scheduler.workers.show("example.com")
+
+    assert data["tmp_disk_total"] == "515191099392"  # nosec
+    assert data["tmp_disk_free"] == "402311561216"  # nosec
+    assert data["mem_total"] == "8198696960"  # nosec
+    assert data["mem_available"] == "7557369856"  # nosec
+    assert data["nproc"] == 4  # nosec
+
+
+@pytest.mark.django_db
 def test_workers_update(setup):
     # Create example.com worker to test against
     server("admin", "admin").scheduler.workers.add("example.com", None, False)
