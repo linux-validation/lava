@@ -215,11 +215,16 @@ class QDLRamdumpAction(Action):
         return self._capture_if_crashed()
 
     def cleanup(self, connection, max_end_time=None):
-        # A job that did not get as far as finalize is powered off by the
-        # finalize cleanup instead. cleanup() is walked for every action in
-        # pipeline order, so this still comes before that power-off. It does
-        # nothing if finalize has already looked.
-        self._capture_if_crashed(in_cleanup=True)
+        # BootQDLRetry also cleans up its pipeline between attempts. A board
+        # that failed one attempt is about to be tried again, and the job
+        # still has the rest of its run to crash in, so only look once the
+        # job itself is being torn down: looking now would use up the job's
+        # one check and leave the job-cleanup alarm armed mid-run.
+        #
+        # In teardown, the finalize action normally looks first, from its
+        # before_power_off hook, and this then does nothing.
+        if self.job.cleaning:
+            self._capture_if_crashed(in_cleanup=True)
         super().cleanup(connection, max_end_time)
 
     def publish_command(self):

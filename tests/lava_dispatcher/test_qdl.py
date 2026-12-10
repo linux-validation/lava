@@ -307,6 +307,8 @@ class TestQDLRamdump(LavaDispatcherTestCase):
         action = QDLRamdumpAction(job)
         action.parameters = {"ramdump": True}
         action.level = "1.1"
+        # cleanup() as the job's teardown runs it
+        job.cleaning = True
         return action
 
     def capture(
@@ -474,6 +476,7 @@ class TestQDLRamdump(LavaDispatcherTestCase):
             device_dict=self.DEVICE,
             job_parameters={"dispatcher": {"ramdump_publish_command": "/bin/true"}},
         )
+        job.cleaning = True
         actions = []
         for level in ("2.6", "3.6", "4.6"):
             action = QDLRamdumpAction(job)
@@ -496,6 +499,41 @@ class TestQDLRamdump(LavaDispatcherTestCase):
         with patch.object(action, "_capture_if_crashed") as capture:
             action.cleanup(connection=None)
         capture.assert_called_once_with(in_cleanup=True)
+
+    def test_no_ramdump_between_retries(self):
+        # BootQDLRetry cleans up between attempts. That must not look for a
+        # crashed board, use up the job's one check, or touch the
+        # job-cleanup alarm while the job is still running.
+        action = self.create_ramdump_action()
+        action.job.cleaning = False
+        with (
+            patch("lava_dispatcher.actions.boot.qdl.usb_device_present") as present,
+            patch.object(action.job, "rearm_cleanup_timeout") as rearm,
+        ):
+            action.cleanup(connection=None)
+        present.assert_not_called()
+        rearm.assert_not_called()
+        self.assertFalse(getattr(action.job, action.JOB_GUARD, False))
+
+    def test_ramdump_after_a_retried_boot(self):
+        # A retried attempt leaves the check for teardown, where a crash
+        # from later in the job is still found.
+        action = self.create_ramdump_action(
+            dispatcher={"ramdump_publish_command": "/bin/true"}
+        )
+        action.job.cleaning = False
+        with patch("lava_dispatcher.actions.boot.qdl.usb_device_present"):
+            action.cleanup(connection=None)
+        action.job.cleaning = True
+        results = self.capture(action)
+        self.assertEqual(["ramdump"], [r["case"] for r in results])
+
+    def test_job_cleanup_marks_the_job_as_cleaning(self):
+        job = self.create_simple_job(device_dict=self.DEVICE)
+        self.assertFalse(job.cleaning)
+        with patch.object(job, "_cleanup"):
+            job.cleanup(connection=None)
+        self.assertTrue(job.cleaning)
 
     def test_board_is_only_looked_for_once(self):
         # Finalize looks before its power-off. By the time cleanup() runs the

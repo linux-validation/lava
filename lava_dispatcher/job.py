@@ -76,6 +76,9 @@ class Job:
         # override in use
         self.base_overrides: dict[str, str] = {}
         self.started = False
+        # Set once the job's own teardown has begun, as opposed to the
+        # cleanup a RetryAction runs between attempts.
+        self.cleaning = False
         self.test_info: dict[str, list[dict[str, Any]]] = {}
         self.secrets = SecretsContainer(self.logger)
         if param_secrets := parameters.get("secrets"):
@@ -251,6 +254,7 @@ class Job:
             self.cleanup(self.connection)
 
     def cleanup(self, connection: ShellSession | None) -> None:
+        self.cleaning = True
         self.timeout.name = "job-cleanup"
         with self.timeout(None, time.monotonic() + CLEANUP_TIMEOUT) as max_end_time:
             return self._cleanup(connection, max_end_time)
