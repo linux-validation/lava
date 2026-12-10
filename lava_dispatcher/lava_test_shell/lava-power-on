@@ -4,4 +4,4 @@
 #
 # Usage: ``lava-power-on``
 
-exec "$LAVA_TEST_BIN"/lava-device-command power_on
+exec "$(dirname "$0")"/lava-device-command power_on

@@ -4,4 +4,4 @@
 #
 # Usage: ``lava-power-off``
 
-exec "$LAVA_TEST_BIN"/lava-device-command power_off
+exec "$(dirname "$0")"/lava-device-command power_off
