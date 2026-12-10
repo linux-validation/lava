@@ -4,4 +4,4 @@
 #
 # Usage: ``lava-hard-reset``
 
-exec "$LAVA_TEST_BIN"/lava-device-command hard_reset
+exec "$(dirname "$0")"/lava-device-command hard_reset
