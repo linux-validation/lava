@@ -250,6 +250,12 @@ QUEUE_TIMEOUT_HOURS = None
 # Default health frequency in hours
 HEALTH_FREQUENCY_HOURS = 24
 
+# Regular expressions refused anywhere in a public job definition, e.g.
+# presigned URLs to an artifact store:
+#   JOB_DEFINITION_DENY_PATTERNS:
+#   - 'https://(qli-pr[a-z0-9-]*\.s3\.[a-z0-9-]+\.amazonaws\.com|qli-prod-artifacts\.qualcomm\.com)/\S*[?&]X-Amz-(Credential|Security-Token|Signature)='
+JOB_DEFINITION_DENY_PATTERNS = []
+
 # Limits on the files a running job attaches to itself, in bytes: for one
 # file, and for all of a job's files together, and how many a job may have.
 ATTACHMENT_MAX_SIZE = 10 * 1024 * 1024

@@ -11,8 +11,10 @@ Used to allow models.py to be shortened and easier to follow.
 """
 
 import contextlib
+import re
 
 import yaml
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.sites.models import Site
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -230,7 +232,32 @@ def validate_job(data):
 
     # validate against the submission schema.
     validate_submission(yaml_data)  # raises SubmissionException if invalid.
+    if yaml_data.get("visibility", "public") == "public":
+        check_denied_patterns(data)
     validate_yaml(yaml_data)  # raises SubmissionException if invalid.
+
+
+def check_denied_patterns(data):
+    """
+    Refuse a job definition that matches any of the regular expressions in
+    JOB_DEFINITION_DENY_PATTERNS. The whole text is checked, comments
+    included, as all of it is stored and shown. The match is not quoted back,
+    as it is likely to be the secret the pattern is there to keep out.
+    """
+    for pattern in settings.JOB_DEFINITION_DENY_PATTERNS:
+        try:
+            matched = re.search(pattern, data)
+        except re.error as exc:
+            raise SubmissionException(
+                f"Invalid JOB_DEFINITION_DENY_PATTERNS entry {pattern!r}: {exc}"
+            )
+        if matched:
+            raise SubmissionException(
+                "The job definition matches the denied pattern %r. Secrets such "
+                "as presigned URLs must not be put in job definitions, which "
+                "are stored and shown to everyone who can see the job; use a "
+                "remote artifact token instead." % pattern
+            )
 
 
 def validate_yaml(yaml_data):
