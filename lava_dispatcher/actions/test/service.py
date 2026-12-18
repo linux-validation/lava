@@ -175,12 +175,14 @@ class TestServiceAction(Action):
 
         env_file = os.path.join(self.repo_dir, ".env")
         with open(env_file, "a") as f:
-            self.logger.info(f"Adding environment variables to: {env_file}")
+            # The values can be secrets, such as keys and tokens: log only
+            # the names.
+            self.logger.info(
+                "Adding environment variables to %s: %s", env_file, ", ".join(envs)
+            )
             f.write("# Added by LAVA.\n")
             for k, v in envs.items():
-                line = f"{k}={v}"
-                self.logger.info(line)
-                f.write(f"{line}\n")
+                f.write(f"{k}={v}\n")
 
     def run(
         self, connection: ShellSession | None, max_end_time: float | None

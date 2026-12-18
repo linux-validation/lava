@@ -364,6 +364,19 @@ class TestTestServiceAction(LavaDispatcherTestCase):
             content, "# Added by LAVA.\nDEVICE_VAR=D902AA38\nJOB_VAR=D902AA39\n"
         )
 
+    def test_write_dot_env_logs_names_only(self):
+        srv = self.test_service_actions[1]
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            srv.repo_dir = tmp_dir
+            self.job.parameters["environment"] = {"PRIVATE_KEY": "D902AA40"}
+            with patch.object(srv, "logger") as logger:
+                srv._write_dot_env()
+
+        logged = str(logger.mock_calls)
+        self.assertIn("PRIVATE_KEY", logged)
+        self.assertNotIn("D902AA40", logged)
+
     def test_write_dot_env_override(self):
         srv = self.test_service_actions[1]
 
