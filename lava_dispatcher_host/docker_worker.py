@@ -96,7 +96,7 @@ def filter_options(options: Any, image: str) -> list[str]:
     if options.token_file:
         ret.extend(["--token-file", options.token_file])
 
-    if options.sentry_dsn and "sentry_dns" in image_available_options:
+    if options.sentry_dsn and "sentry_dsn" in image_available_options:
         ret.extend(["--sentry-dsn", options.sentry_dsn])
 
     if options.level and "level" in image_available_options:

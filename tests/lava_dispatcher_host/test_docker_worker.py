@@ -323,3 +323,17 @@ class TestOptions:
         )
         get_options.assert_called_with(docker_image.name)
         assert "--sentry-dsn" not in ret
+
+    @pytest.mark.parametrize("available", [True, False])
+    def test_filter_options_sentry_dsn(
+        self, options, docker_image, get_options, available
+    ):
+        options.sentry_dsn = "https://key@sentry.example.com/1"
+        if available:
+            get_options.return_value = docker_image.available_options + ["sentry_dsn"]
+        ret = lava_dispatcher_host.docker_worker.filter_options(
+            options, docker_image.name
+        )
+        assert ("--sentry-dsn" in ret) is available
+        if available:
+            assert ret[ret.index("--sentry-dsn") + 1] == options.sentry_dsn
