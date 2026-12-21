@@ -6,6 +6,7 @@
 
 import csv
 import io
+import pathlib
 import re
 
 import junit_xml
@@ -338,6 +339,34 @@ class TestJobViewSet(viewsets.ModelViewSet):
         except OSError:
             lines = 0
         return Response(serializers.TestJobLogsCountSerializer({"lines": lines}).data)
+
+    @action(detail=True, suffix="configuration")
+    def configuration(self, request, **kwargs):
+        job = self.get_object()
+        if job.state not in (
+            TestJob.STATE_RUNNING,
+            TestJob.STATE_CANCELING,
+            TestJob.STATE_FINISHED,
+        ):
+            raise NotFound("Job '%s' has not started yet" % job.id)
+
+        def read(name):
+            try:
+                return (pathlib.Path(job.output_dir) / name).read_text(encoding="utf-8")
+            except OSError:
+                return None
+
+        return Response(
+            serializers.TestJobConfigurationSerializer(
+                {
+                    "definition": read("job.yaml"),
+                    "device": read("device.yaml"),
+                    "dispatcher": read("dispatcher.yaml"),
+                    "env": read("env.yaml"),
+                    "env_dut": read("env-dut.yaml"),
+                }
+            ).data
+        )
 
     @action(detail=True, suffix="tap13")
     def tap13(self, request, **kwargs):

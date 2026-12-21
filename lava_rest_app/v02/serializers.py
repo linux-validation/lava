@@ -156,6 +156,14 @@ class TestJobLogsCountSerializer(serializers.Serializer):
     lines = serializers.IntegerField(read_only=True)
 
 
+class TestJobConfigurationSerializer(serializers.Serializer):
+    definition = serializers.CharField(read_only=True, allow_null=True)
+    device = serializers.CharField(read_only=True, allow_null=True)
+    dispatcher = serializers.CharField(read_only=True, allow_null=True)
+    env = serializers.CharField(read_only=True, allow_null=True)
+    env_dut = serializers.CharField(read_only=True, allow_null=True)
+
+
 class DeviceTypeSummarySerializer(serializers.Serializer):
     name = serializers.CharField(read_only=True)
     idle_devices = serializers.IntegerField(read_only=True)

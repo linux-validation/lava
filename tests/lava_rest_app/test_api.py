@@ -403,6 +403,48 @@ class TestRestApi:
         )
         assert response.status_code == 404  # nosec - unit test support
 
+    def test_testjob_configuration(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(TestJob, "output_dir", str(tmp_path))
+        url = reverse("api-root", args=[self.version]) + "jobs/%s/configuration/"
+        job = TestJob.objects.create(
+            definition=EXAMPLE_WORKING_JOB,
+            submitter=self.user,
+            requested_device_type=self.public_device_type1,
+            state=TestJob.STATE_FINISHED,
+            is_public=True,
+        )
+        files = {
+            "definition": "job.yaml",
+            "device": "device.yaml",
+            "dispatcher": "dispatcher.yaml",
+            "env": "env.yaml",
+            "env_dut": "env-dut.yaml",
+        }
+        for key, name in files.items():
+            (tmp_path / name).write_text(f"{key}: 1\n", encoding="utf-8")
+        expected = {key: f"{key}: 1\n" for key in files}
+        assert self.hit(self.userclient, url % job.id) == expected  # nosec
+        # Public jobs can be read anonymously, as with XML-RPC
+        assert self.hit(self.anonymousclient, url % job.id) == expected  # nosec
+
+        (tmp_path / "dispatcher.yaml").unlink()
+        (tmp_path / "env-dut.yaml").unlink()
+        expected.update({"dispatcher": None, "env_dut": None})
+        assert self.hit(self.userclient, url % job.id) == expected  # nosec
+
+        # Not started yet
+        response = self.userclient.get(url % self.public_testjob1.id)
+        assert response.status_code == 404  # nosec - unit test support
+
+        # Not visible to this user
+        self.private_testjob1.state = TestJob.STATE_FINISHED
+        self.private_testjob1.save()
+        response = self.userclient.get(url % self.private_testjob1.id)
+        assert response.status_code == 404  # nosec - unit test support
+        assert self.hit(self.adminclient, url % self.private_testjob1.id) == (  # nosec
+            expected
+        )
+
     def test_testjob_logs_growing(self, monkeypatch, tmp_path):
         log_path = tmp_path / "output.yaml"
         log_path.write_text(LOG_FILE, encoding="utf-8")
