@@ -200,7 +200,7 @@ class TestJobViewSet(viewsets.ModelViewSet):
         "failure_tags",
         "failure_comment",
     )
-    ordering_fields = ("id", "start_time", "end_time", "submit_time")
+    ordering_fields = ("id", "start_time", "end_time", "submit_time", "priority")
     ordering = ("-id",)
     filterset_class = filters.TestJobFilter
 

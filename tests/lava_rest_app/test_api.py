@@ -896,6 +896,39 @@ ok 2 bar
         )
         assert len(data["results"]) == 1  # nosec - unit test support
 
+    def test_testjobs_ordering_priority(self):
+        low = TestJob.objects.create(
+            definition=EXAMPLE_WORKING_JOB,
+            submitter=self.user,
+            requested_device_type=self.public_device_type1,
+            priority=TestJob.LOW,
+        )
+        high = TestJob.objects.create(
+            definition=EXAMPLE_WORKING_JOB,
+            submitter=self.user,
+            requested_device_type=self.public_device_type1,
+            priority=TestJob.HIGH,
+        )
+        medium = TestJob.objects.create(
+            definition=EXAMPLE_WORKING_JOB,
+            submitter=self.user,
+            requested_device_type=self.public_device_type1,
+            priority=TestJob.MEDIUM,
+        )
+        data = self.hit(
+            self.adminclient,
+            reverse("api-root", args=[self.version])
+            + "jobs/?state=Submitted&ordering=-priority,submit_time",
+        )
+        # Same priority: oldest submission first
+        assert [job["id"] for job in data["results"]] == [  # nosec - unit test support
+            high.id,
+            self.private_testjob1.id,
+            self.public_testjob1.id,
+            medium.id,
+            low.id,
+        ]
+
     def test_testjobs_metadata_filters(self):
         TestJob.objects.create(
             definition=EXAMPLE_WORKING_JOB,
