@@ -283,7 +283,9 @@ class DeviceFilter(filters.FilterSet):
         WorkerFilter, field_name="worker_host", queryset=Worker.objects.all()
     )
     health = CharFilter(method="filter_health")
+    health__in = CharFilter(method="filter_health_in")
     state = CharFilter(method="filter_state")
+    state__in = CharFilter(method="filter_state_in")
 
     def filter_health(self, queryset, name, value):
         try:
@@ -296,6 +298,13 @@ class DeviceFilter(filters.FilterSet):
             )
         return queryset.filter(health=value)
 
+    def filter_health_in(self, queryset, name, value):
+        # Need upper() here because HEALTH_REVERSE has inconsistent keys.
+        value = self._choices_in(
+            value.upper(), Device.HEALTH_REVERSE, Device.HEALTH_CHOICES
+        )
+        return queryset.filter(health__in=value)
+
     def filter_state(self, queryset, name, value):
         try:
             value = Device.STATE_REVERSE[value]
@@ -305,6 +314,28 @@ class DeviceFilter(filters.FilterSet):
                 % (value, list(zip(*Device.STATE_CHOICES))[1])
             )
         return queryset.filter(state=value)
+
+    def filter_state_in(self, queryset, name, value):
+        value = self._choices_in(value, Device.STATE_REVERSE, Device.STATE_CHOICES)
+        return queryset.filter(state__in=value)
+
+    @staticmethod
+    def _choices_in(value, reverse, choices):
+        # Accept the choice names, like health and state, as well as the
+        # integer values accepted before.
+        valid = {choice for choice, _ in choices}
+        result = []
+        for item in value.split(","):
+            if item in reverse:
+                result.append(reverse[item])
+            elif item.isdigit() and int(item) in valid:
+                result.append(int(item))
+            else:
+                raise ValidationError(
+                    "Select a valid choice. %s is not one of the available choices: %s"
+                    % (item, list(zip(*choices))[1])
+                )
+        return result
 
     class Meta:
         model = Device

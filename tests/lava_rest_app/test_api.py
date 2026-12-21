@@ -999,7 +999,14 @@ ok 2 bar
 
     def test_devices_choice_filters_invalid(self):
         base_url = reverse("api-root", args=[self.version]) + "devices/?"
-        for params in [{"state": "NotAState"}, {"health": "NotAHealth"}]:
+        for params in [
+            {"state": "NotAState"},
+            {"state__in": "Idle,NotAState"},
+            {"health": "NotAHealth"},
+            {"health__in": "Good,NotAHealth"},
+            {"health__in": "Good,42"},
+            {"state__in": "Idle,"},
+        ]:
             response = self.adminclient.get(base_url + urlencode(params))
             assert response.status_code == 400  # nosec - unit test support
 
@@ -1300,6 +1307,51 @@ ok 2 bar
             + "devices/?hostname__contains=public",
         )
         assert len(data["results"]) == 2  # nosec - unit test support
+
+    def test_devices_in_filters(self):
+        base_url = reverse("api-root", args=[self.version]) + "devices/?"
+        self.public_device1.health = Device.HEALTH_GOOD
+        self.public_device1.save()
+        self.public_device2.health = Device.HEALTH_BAD
+        self.public_device2.save()
+
+        for query in [
+            "health__in=Good,Bad",
+            "health__in=good,BAD",
+            "health__in=%d,%d" % (Device.HEALTH_GOOD, Device.HEALTH_BAD),
+            "health__in=Good,%d" % Device.HEALTH_BAD,
+        ]:
+            data = self.hit(self.adminclient, base_url + query)
+            hostnames = {d["hostname"] for d in data["results"]}
+            assert hostnames == {"public01", "public02"}  # nosec - unit test support
+
+        data = self.hit(
+            self.adminclient, base_url + "state__in=%d" % Device.STATE_RUNNING
+        )
+        assert [d["hostname"] for d in data["results"]] == [  # nosec - unit test support
+            "public02"
+        ]
+
+        data = self.hit(self.adminclient, base_url + "state__in=Idle,Running")
+        assert len(data["results"]) == 5  # nosec - unit test support
+        data = self.hit(self.adminclient, base_url + "state__in=Running")
+        assert [d["hostname"] for d in data["results"]] == [  # nosec - unit test support
+            "public02"
+        ]
+
+        # Retired devices still need ?all
+        data = self.hit(self.adminclient, base_url + "health__in=Retired,Good")
+        assert [d["hostname"] for d in data["results"]] == [  # nosec - unit test support
+            "public01"
+        ]
+        data = self.hit(self.adminclient, base_url + "all=1&health__in=Retired,Good")
+        hostnames = {d["hostname"] for d in data["results"]}
+        assert hostnames == {"public01", "retired01"}  # nosec - unit test support
+
+        # Visibility still applies
+        data = self.hit(self.userclient, base_url + "health__in=Maintenance")
+        hostnames = {d["hostname"] for d in data["results"]}
+        assert "restricted_device1" not in hostnames  # nosec - unit test support
 
     def test_devicetypes(self):
         data = self.hit(
