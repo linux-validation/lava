@@ -118,6 +118,7 @@ nav:
     - Device dictionary sync: admin/advanced-tutorials/sync-records-from-dictionary.md
     - Backfill job metadata: admin/advanced-tutorials/backfill-job-metadata.md
     - Logs in NoSQL: admin/advanced-tutorials/logging-database.md
+    - Prometheus: admin/advanced-tutorials/prometheus.md
     - Trouble shooting: admin/advanced-tutorials/trouble-shooting.md
 
 - Developer guide:

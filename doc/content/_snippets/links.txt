@@ -17,3 +17,6 @@
 [yaml]: https://yaml.org/
 [regex]: https://docs.python.org/3/howto/regex.html
 [LAA]: https://docs.lavacloud.io/generality/laa.html
+[prometheus]: https://prometheus.io/
+[prometheus-format]: https://prometheus.io/docs/instrumenting/exposition_formats/
+[grafana]: https://grafana.com/
