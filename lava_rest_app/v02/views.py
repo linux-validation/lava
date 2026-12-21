@@ -331,6 +331,14 @@ class TestJobViewSet(viewsets.ModelViewSet):
         except FileNotFoundError:
             raise NotFound()
 
+    @action(detail=True, url_path="logs/count", suffix="logs-count")
+    def logs_count(self, request, **kwargs):
+        try:
+            lines = logs_instance.line_count(self.get_object())
+        except OSError:
+            lines = 0
+        return Response(serializers.TestJobLogsCountSerializer({"lines": lines}).data)
+
     @action(detail=True, suffix="tap13")
     def tap13(self, request, **kwargs):
         stream = io.StringIO()

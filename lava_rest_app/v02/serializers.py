@@ -152,6 +152,10 @@ class DictionarySerializer(serializers.Serializer):
     dictionary = serializers.CharField(style={"base_template": "textarea.html"})
 
 
+class TestJobLogsCountSerializer(serializers.Serializer):
+    lines = serializers.IntegerField(read_only=True)
+
+
 class DeviceTypeSummarySerializer(serializers.Serializer):
     name = serializers.CharField(read_only=True)
     idle_devices = serializers.IntegerField(read_only=True)

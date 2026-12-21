@@ -383,6 +383,26 @@ class TestRestApi:
         # be careful when changing either the value below or the log fragment
         assert len(data) == 203  # nosec - unit test support
 
+    def test_testjob_logs_count(self, monkeypatch, tmp_path):
+        (tmp_path / "output.yaml").write_text(LOG_FILE, encoding="utf-8")
+        monkeypatch.setattr(TestJob, "output_dir", str(tmp_path))
+        url = (
+            reverse("api-root", args=[self.version])
+            + "jobs/%s/logs/count/" % self.public_testjob1.id
+        )
+        lines = len(LOG_FILE.splitlines())
+        assert self.hit(self.userclient, url) == {"lines": lines}  # nosec
+
+        # no logs yet
+        monkeypatch.setattr(TestJob, "output_dir", str(tmp_path / "missing"))
+        assert self.hit(self.userclient, url) == {"lines": 0}  # nosec
+
+        response = self.userclient.get(
+            reverse("api-root", args=[self.version])
+            + "jobs/%s/logs/count/" % self.private_testjob1.id
+        )
+        assert response.status_code == 404  # nosec - unit test support
+
     def test_testjob_logs_growing(self, monkeypatch, tmp_path):
         log_path = tmp_path / "output.yaml"
         log_path.write_text(LOG_FILE, encoding="utf-8")
