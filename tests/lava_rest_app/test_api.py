@@ -1353,6 +1353,81 @@ ok 2 bar
         hostnames = {d["hostname"] for d in data["results"]}
         assert "restricted_device1" not in hostnames  # nosec - unit test support
 
+    def test_devicetypes_summary(self):
+        TestJob.objects.create(
+            definition=EXAMPLE_WORKING_JOB,
+            submitter=self.admin,
+            requested_device_type=self.public_device_type1,
+            is_public=True,
+        )
+        TestJob.objects.create(
+            definition=EXAMPLE_WORKING_JOB,
+            submitter=self.admin,
+            requested_device_type=self.public_device_type1,
+            state=TestJob.STATE_RUNNING,
+            is_public=True,
+        )
+        # Private to the admin
+        TestJob.objects.create(
+            definition=EXAMPLE_WORKING_JOB,
+            submitter=self.admin,
+            requested_device_type=self.public_device_type1,
+        )
+        url = reverse("api-root", args=[self.version]) + "devicetypes/summary/"
+
+        def summary(client):
+            return {dt.pop("name"): dt for dt in self.hit(client, url)}
+
+        public = {
+            "idle_devices": 3,
+            "reserved_devices": 0,
+            "running_devices": 1,
+            "running_jobs": 1,
+        }
+        data = summary(self.adminclient)
+        # Not displayed
+        assert "invisible_device_type1" not in data  # nosec - unit test support
+        assert data["public_device_type1"] == {  # nosec - unit test support
+            **public,
+            "queued_jobs": 3,
+        }
+        assert data["restricted_device_type1"] == {  # nosec - unit test support
+            "idle_devices": 1,
+            "reserved_devices": 0,
+            "running_devices": 0,
+            "queued_jobs": 1,
+            "running_jobs": 0,
+        }
+        assert data["device_type!'.]~!"] == {  # nosec - unit test support
+            "idle_devices": 0,
+            "reserved_devices": 0,
+            "running_devices": 0,
+            "queued_jobs": 0,
+            "running_jobs": 0,
+        }
+
+        # user1 submitted public_testjob1 but cannot see the admin's
+        # private job nor the restricted device type.
+        data = summary(self.userclient)
+        assert set(data) == {  # nosec - unit test support
+            "public_device_type1",
+            "device_type!'.]~!",
+        }
+        assert data["public_device_type1"] == {  # nosec - unit test support
+            **public,
+            "queued_jobs": 2,
+        }
+
+        data = summary(self.anonymousclient)
+        assert set(data) == {  # nosec - unit test support
+            "public_device_type1",
+            "device_type!'.]~!",
+        }
+        assert data["public_device_type1"] == {  # nosec - unit test support
+            **public,
+            "queued_jobs": 1,
+        }
+
     def test_devicetypes(self):
         data = self.hit(
             self.userclient, reverse("api-root", args=[self.version]) + "devicetypes/"

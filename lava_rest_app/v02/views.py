@@ -15,6 +15,8 @@ import yaml
 from django.conf import settings
 from django.contrib.auth.models import Group, User
 from django.db import transaction
+from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.http.response import FileResponse, HttpResponse
 from rest_framework import status, viewsets
@@ -790,6 +792,60 @@ class DeviceTypeViewSet(viewsets.ModelViewSet):
         if self.action in ["create", "update", "destroy", "partial_update"]:
             self.permission_classes = [IsSuperUser]
         return super().get_permissions()
+
+    @action(detail=False, suffix="summary")
+    def summary(self, request, **kwargs):
+        """
+        Count the devices and jobs of each displayed device type.
+
+        Only the devices and jobs visible to the current user are counted.
+        Retired devices are not counted.
+        """
+
+        def count(queryset, field):
+            return Coalesce(
+                Subquery(
+                    queryset.filter(**{field: OuterRef("pk")})
+                    .order_by()
+                    .values(field)
+                    .annotate(count=Count("pk", distinct=True))
+                    .values("count"),
+                    output_field=IntegerField(),
+                ),
+                0,
+            )
+
+        devices = Device.objects.visible_by_user(request.user).exclude(
+            health=Device.HEALTH_RETIRED
+        )
+        jobs = TestJob.objects.visible_by_user(request.user)
+        device_types = (
+            DeviceType.objects.visible_by_user(request.user)
+            .filter(display=True)
+            .annotate(
+                idle_devices=count(
+                    devices.filter(state=Device.STATE_IDLE), "device_type"
+                ),
+                reserved_devices=count(
+                    devices.filter(state=Device.STATE_RESERVED), "device_type"
+                ),
+                running_devices=count(
+                    devices.filter(state=Device.STATE_RUNNING), "device_type"
+                ),
+                queued_jobs=count(
+                    jobs.filter(state=TestJob.STATE_SUBMITTED),
+                    "requested_device_type",
+                ),
+                running_jobs=count(
+                    jobs.filter(state=TestJob.STATE_RUNNING),
+                    "requested_device_type",
+                ),
+            )
+            .order_by("name")
+        )
+        return Response(
+            serializers.DeviceTypeSummarySerializer(device_types, many=True).data
+        )
 
     @action(detail=True, methods=["get"], suffix="statistics")
     def statistics(self, request, **kwargs):

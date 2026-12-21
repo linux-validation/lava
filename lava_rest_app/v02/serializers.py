@@ -152,6 +152,15 @@ class DictionarySerializer(serializers.Serializer):
     dictionary = serializers.CharField(style={"base_template": "textarea.html"})
 
 
+class DeviceTypeSummarySerializer(serializers.Serializer):
+    name = serializers.CharField(read_only=True)
+    idle_devices = serializers.IntegerField(read_only=True)
+    reserved_devices = serializers.IntegerField(read_only=True)
+    running_devices = serializers.IntegerField(read_only=True)
+    queued_jobs = serializers.IntegerField(read_only=True)
+    running_jobs = serializers.IntegerField(read_only=True)
+
+
 class DeviceTypeSerializer(serializers.ModelSerializer):
     health_denominator = serializers.ReadOnlyField(
         source="get_health_denominator_display"
