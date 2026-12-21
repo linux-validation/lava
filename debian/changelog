@@ -1,3 +1,24 @@
+lava (2026.12-1) unstable; urgency=medium
+
+  * LAVA Software 2026.12 release
+
+  [ Rémi Duraffort ]
+  * [40799dc6b] multinode: remove dead helpers
+
+  [ Christopher Obbard ]
+  * [476a8f5d4] d/gbp.conf: set upstream-vcs-tag
+  * [95f9e946e] d/copyright: rewrite stanzas for the 2026.10 vendored tree
+  * [f2367d1d8] d/tests/control: require isolation-container for testsuite
+  * [ae3f0b055] d/tests/testsuite: copy the files the tests need
+  * [9b0191947] d/control + requirements: require Django >= 5.2 for lava-server
+  * [feea15136] d/*.lintian-overrides: override Bootstrap 3 warnings
+
+  [ Ben Copeland ]
+  * [8fbd131aa] lava_rest_app: filter without djangorestframework-filters
+  * [7642dc931] Drop the djangorestframework-filters dependency
+
+ -- Rémi Duraffort <remi.duraffort@linaro.org>  Mon, 21 Dec 2026 17:24:11 +0100
+
 lava (2026.10-1) unstable; urgency=medium
 
   * LAVA Software 2026.10 release
