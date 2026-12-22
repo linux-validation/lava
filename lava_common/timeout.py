@@ -123,7 +123,7 @@ class Timeout:
                     signal.alarm(0)
                     parent.timeout._timed_out(None, None)
                 signal.alarm(duration)
-        except Exception:
+        except BaseException:
             # clear the timeout alarm, the action has returned an error
             signal.alarm(0)
             raise
