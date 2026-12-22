@@ -266,6 +266,11 @@ ATTACHMENT_MAX_SIZE = 10 * 1024 * 1024
 ATTACHMENT_MAX_TOTAL_SIZE = 200 * 1024 * 1024
 ATTACHMENT_MAX_COUNT = 500
 
+# Limits on the photos of a device: the size of one photo, in bytes, and how
+# many one device may have.
+DEVICE_PHOTO_MAX_SIZE = 10 * 1024 * 1024
+DEVICE_PHOTO_MAX_COUNT = 50
+
 # How often the scheduler samples the per-device-type queue, in seconds.
 QUEUE_SNAPSHOT_INTERVAL = 300
 

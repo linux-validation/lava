@@ -14,6 +14,7 @@ import os
 import uuid
 from fnmatch import fnmatch
 from json import dump as json_dump
+from pathlib import Path
 from urllib.parse import urlparse
 
 import requests
@@ -1216,6 +1217,34 @@ class Device(RestrictedObject):
     def save(self, *args, **kwargs):
         super().full_clean()
         super().save(*args, **kwargs)
+
+
+def device_photo_path(instance: DevicePhoto, filename: str) -> str:
+    # Never trust the uploaded name: the extension follows the checked type.
+    return f"device-photos/{uuid.uuid4().hex}{Path(filename).suffix}"
+
+
+class DevicePhoto(models.Model):
+    """
+    A photo of a device, e.g. to find it in the lab or to record what is
+    attached to it. Anyone who can see the device can see its photos.
+    """
+
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="photos")
+    image = models.FileField(upload_to=device_photo_path, max_length=256)
+    content_type = models.CharField(max_length=32)
+    size = models.PositiveIntegerField()
+    caption = models.TextField(blank=True, default="")
+    uploaded_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created", "id"]
+
+    def __str__(self):
+        return f"{self.device_id} photo {self.id}"
 
 
 class JobFailureTag(models.Model):

@@ -15,9 +15,10 @@ from json import dumps as json_dumps
 import zmq
 from django.conf import settings
 from django.db import transaction
-from django.db.models.signals import post_save, pre_delete
+from django.db.models.signals import post_delete, post_save, pre_delete
 
-from lava_scheduler_app.models import Device, TestJob, Worker
+from lava_scheduler_app.device_photos import delete_photo_file
+from lava_scheduler_app.models import Device, DevicePhoto, TestJob, Worker
 from lava_scheduler_app.tasks import async_send_notifications
 
 
@@ -202,6 +203,12 @@ def worker_post_handler(sender, **kwargs):
 
 
 def register_scheduler_app_signals():
+    post_delete.connect(
+        delete_photo_file,
+        sender=DevicePhoto,
+        weak=False,
+        dispatch_uid="device_photo_post_delete_handler",
+    )
     pre_delete.connect(
         testjob_pre_delete_handler,
         sender=TestJob,
