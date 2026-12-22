@@ -16,6 +16,7 @@ import pexpect
 from lava_common.decorators import nottest
 from lava_common.exceptions import (
     ConnectionClosedError,
+    JobEndRequested,
     JobError,
     LAVATimeoutError,
     TestError,
@@ -26,6 +27,7 @@ from lava_dispatcher.actions.commands import CommandAction
 from lava_dispatcher.actions.test.mixins import ReportMixin
 from lava_dispatcher.connection import SignalMatch
 from lava_dispatcher.logical import RetryAction
+from lava_dispatcher.protocols.multinode import MultinodeProtocol
 
 if TYPE_CHECKING:
     from typing import Any
@@ -535,6 +537,32 @@ class TestShellAction(ReportMixin):
             res_dict.update({"set": self.testset_name})
         self.logger.results(res_dict)
 
+    def signal_end_job(self, params):
+        if not params or params[0] not in ("complete", "incomplete"):
+            raise TestError("Invalid ENDJOB signal: use complete or incomplete")
+        if any(p.name == MultinodeProtocol.name for p in self.job.protocols):
+            raise TestError("lava-job-end is not supported in multinode jobs")
+
+        result = params[0]
+        reason = " ".join(params[1:])
+        if result == "complete" and self.current_run is not None:
+            # the test definition chose to stop here, so it did not fail
+            self.current_run["result"] = "pass"
+            self.current_run["duration"] = "%.02f" % (time.monotonic() - self.start)
+            self.logger.results(self.current_run)
+            self.current_run = None
+        self.logger.info("Job end requested: %s %s", result, reason)
+        self.logger.results(
+            {
+                "definition": "lava",
+                "case": "job-end",
+                "result": "pass" if result == "complete" else "fail",
+                "requested": result,
+                "reason": reason,
+            }
+        )
+        raise JobEndRequested(result, reason)
+
     @nottest
     def signal_test_feedback(self, params):
         feedback_ns = params[0]
@@ -826,6 +854,8 @@ class TestShellAction(ReportMixin):
                     name = ret
             elif name == "TESTRAISE":
                 raise TestError(" ".join(params))
+            elif name == "ENDJOB":
+                self.signal_end_job(params)
             elif name == "TESTEVENT":
                 self.logger.event(" ".join(params))
             elif name == "DEVICECMD":

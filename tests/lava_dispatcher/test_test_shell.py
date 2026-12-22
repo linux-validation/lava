@@ -6,8 +6,14 @@
 
 import os
 import re
+from unittest.mock import patch
 
-from lava_common.exceptions import JobError, LAVATimeoutError, TestError
+from lava_common.exceptions import (
+    JobEndRequested,
+    JobError,
+    LAVATimeoutError,
+    TestError,
+)
 from lava_common.log import YAMLLogger
 from lava_common.yaml import yaml_safe_load
 from lava_dispatcher.actions.test.shell import TestShellAction
@@ -17,6 +23,11 @@ from tests.lava_dispatcher.test_basic import Factory, LavaDispatcherTestCase
 class FakeConnection:
     def __init__(self, match):
         self.match = match
+
+
+class FakeProtocol:
+    def __init__(self, name):
+        self.name = name
 
 
 class TestSkipTimeouts(LavaDispatcherTestCase):
@@ -130,3 +141,50 @@ class TestPatterns(LavaDispatcherTestCase):
         params = ["case", "pass"]
         with self.assertRaises(TestError):
             self.test_shell.signal_test_reference(params)
+
+    def end_job(self, signal):
+        match = re.search(r"<LAVA_SIGNAL_(\S+) ([^>]+)>", signal)
+        with patch.object(self.test_shell.logger, "results") as results:
+            try:
+                self.test_shell.check_patterns("signal", FakeConnection(match))
+            finally:
+                self.results = [c.args[0] for c in results.call_args_list]
+
+    def test_end_job_complete(self):
+        self.test_shell.current_run = {"definition": "lava", "case": "smoke"}
+        self.test_shell.start = 0
+        with self.assertRaises(JobEndRequested) as ctx:
+            self.end_job("<LAVA_SIGNAL_ENDJOB complete all done>")
+        self.assertEqual(ctx.exception.result, "complete")
+        self.assertEqual(ctx.exception.reason, "all done")
+        self.assertIsNone(self.test_shell.current_run)
+        self.assertEqual(self.results[0]["case"], "smoke")
+        self.assertEqual(self.results[0]["result"], "pass")
+        self.assertEqual(
+            self.results[1],
+            {
+                "definition": "lava",
+                "case": "job-end",
+                "result": "pass",
+                "requested": "complete",
+                "reason": "all done",
+            },
+        )
+
+    def test_end_job_incomplete(self):
+        with self.assertRaises(JobEndRequested) as ctx:
+            self.end_job("<LAVA_SIGNAL_ENDJOB incomplete no network>")
+        self.assertEqual(ctx.exception.result, "incomplete")
+        self.assertEqual(str(ctx.exception), "no network")
+        self.assertEqual(self.results[-1]["result"], "fail")
+
+    def test_end_job_invalid(self):
+        with self.assertRaisesRegex(TestError, "Invalid ENDJOB signal"):
+            self.end_job("<LAVA_SIGNAL_ENDJOB done>")
+        self.assertEqual(self.results, [])
+
+    def test_end_job_multinode(self):
+        self.job.protocols.append(FakeProtocol("lava-multinode"))
+        with self.assertRaisesRegex(TestError, "not supported in multinode"):
+            self.end_job("<LAVA_SIGNAL_ENDJOB complete>")
+        self.assertEqual(self.results, [])

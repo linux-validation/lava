@@ -248,6 +248,23 @@ lava-test-raise <message>
 This is useful when a setup step fails and running subsequent tests would be
 pointless. The message is included in the error reported by LAVA.
 
+#### lava-job-end
+
+End the whole job now, with the given result:
+
+```shell
+lava-job-end complete|incomplete [reason]
+```
+
+The rest of the test and any later actions are skipped. The device is still
+powered off and the job finishes as `Complete` or `Incomplete`, with the reason
+in the failure comment for `incomplete`. A `lava/job-end` test case records the
+request.
+
+This is for jobs that are done early, such as an interactive session that is
+no longer needed, so they need not be canceled. It is refused in multinode
+jobs.
+
 #### lava-background-process-
 
 Manage background processes during the test:

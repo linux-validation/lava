@@ -160,6 +160,7 @@ class TestDefinitionHandlers(LavaDispatcherTestCase):
             "lava-test-set",
             "lava-test-shell",
             "lava-test-raise",
+            "lava-job-end",
             "lava-common-functions",
         ]
 

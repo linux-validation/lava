@@ -9,7 +9,7 @@ import time
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
-from lava_common.exceptions import JobError, LAVABug
+from lava_common.exceptions import JobEndRequested, JobError, LAVABug
 from lava_dispatcher.action import Action, Pipeline
 from lava_dispatcher.logical import RetryAction
 from lava_dispatcher.parser import JobParser
@@ -262,6 +262,33 @@ class TestRetries(TestRetriesAndFailuresBase):
             self.assertFalse(retry_action_top.errors)
             self.assertFalse(retry_action_bottom.errors)
             self.assertFalse(success_action.errors)
+
+
+class EndsJobAction(RaisesErrorAction):
+    def run(self, connection, max_end_time):
+        self.num_calls += 1
+        raise JobEndRequested("complete")
+
+
+class TestJobEndRequested(TestRetriesAndFailuresBase):
+    def test_job_end_is_not_retried(self) -> None:
+        root_pipeline, job = self.create_job_and_root_pipeline()
+
+        end_action = EndsJobAction(job)
+        retry_action = UnitTestRetryAction(job, [end_action])
+        root_pipeline.add_action(retry_action, {"failure_retry": 3})
+        later_action = RaisesErrorAction(job, retries_to_success=0)
+        root_pipeline.add_action(later_action)
+        finalize_action = FinalizeAction(job)
+        root_pipeline.add_action(finalize_action)
+
+        with self.assertRaises(JobEndRequested):
+            job.run()
+
+        self.assertEqual(end_action.num_calls, 1)
+        self.assertEqual(later_action.num_calls, 0)
+        self.assertTrue(finalize_action.ran)
+        self.assertFalse(retry_action.errors)
 
 
 class SleepsTimeoutException(JobError):

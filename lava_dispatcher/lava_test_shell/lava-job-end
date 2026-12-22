@@ -1,0 +1,24 @@
+#!/bin/sh
+#
+# Ends the job now: the remaining actions are skipped, the device is
+# powered off and the job finishes with the given result.
+#
+# Usage: ``lava-job-end complete|incomplete [REASON]``
+
+. lava-common-functions
+
+job_end_usage () {
+    echo "Usage:"
+    echo "       lava-job-end complete|incomplete [REASON]"
+    echo ""
+}
+
+case "${1}" in
+    complete|incomplete) ;;
+    *)
+        job_end_usage
+        exit 1
+        ;;
+esac
+
+signal "<LAVA_SIGNAL_ENDJOB $*>"

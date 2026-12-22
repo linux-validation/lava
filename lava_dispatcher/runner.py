@@ -18,7 +18,13 @@ from typing import TYPE_CHECKING
 from setproctitle import setproctitle
 
 from lava_common.constants import DISPATCHER_DOWNLOAD_DIR
-from lava_common.exceptions import InfrastructureError, JobCanceled, LAVABug, LAVAError
+from lava_common.exceptions import (
+    InfrastructureError,
+    JobCanceled,
+    JobEndRequested,
+    LAVABug,
+    LAVAError,
+)
 from lava_common.log import ResultDict, YAMLLogger
 from lava_common.yaml import yaml_safe_dump, yaml_safe_load
 from lava_dispatcher.attachments import Attachments
@@ -281,6 +287,14 @@ def main() -> int:
         error_help = exc.error_help
         error_msg = str(exc)
         error_type = exc.error_type
+    except JobEndRequested as exc:
+        if exc.result == "complete":
+            logger.info("Job ended by lava-job-end")
+            success = True
+        else:
+            error_help = exc.error_help
+            error_msg = str(exc)
+            error_type = exc.error_type
     except BaseException as exc:
         logger.exception(traceback.format_exc())
         error_help = LAVABug.error_help
