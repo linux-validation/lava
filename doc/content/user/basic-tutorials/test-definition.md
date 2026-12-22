@@ -257,9 +257,9 @@ lava-job-end complete|incomplete [reason]
 ```
 
 The rest of the test and any later actions are skipped. The device is still
-powered off and the job finishes as `Complete` or `Incomplete`, with the reason
-in the failure comment for `incomplete`. A `lava/job-end` test case records the
-request.
+powered off and the job finishes as `Complete` or `Incomplete`. For
+`incomplete`, the reason is the error message of the `lava/job` result, as for
+`lava-test-raise`. A `lava/job-end` test case records the request.
 
 This is for jobs that are done early, such as an interactive session that is
 no longer needed, so they need not be canceled. It is refused in multinode
