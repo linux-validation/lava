@@ -2690,7 +2690,11 @@ def device_photo(request, pk, photo_id):
     except DevicePhoto.DoesNotExist:
         raise Http404("No photo matches the given query.")
 
-    response = FileResponse(photo.image.open("rb"), content_type=photo.content_type)
+    try:
+        image = photo.image.open("rb")
+    except FileNotFoundError:
+        raise Http404("The photo's file is missing.")
+    response = FileResponse(image, content_type=photo.content_type)
     response["X-Content-Type-Options"] = "nosniff"
     return response
 

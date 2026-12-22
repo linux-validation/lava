@@ -1178,7 +1178,11 @@ class DeviceViewSet(viewsets.ModelViewSet):
     )
     def photo_image(self, request, photo_id=None, **kwargs):
         photo = self._photo(self.get_object(), photo_id)
-        response = FileResponse(photo.image.open("rb"), content_type=photo.content_type)
+        try:
+            image = photo.image.open("rb")
+        except FileNotFoundError:
+            raise NotFound("The photo's file is missing.")
+        response = FileResponse(image, content_type=photo.content_type)
         response["X-Content-Type-Options"] = "nosniff"
         return response
 

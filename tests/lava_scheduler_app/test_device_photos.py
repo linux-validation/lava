@@ -92,3 +92,16 @@ def test_photo_of_a_private_device(client, devices):
     assert client.get(url).status_code == 403
     client.force_login(admin)
     assert client.get(url).status_code == 200
+
+
+@pytest.mark.django_db
+def test_missing_file(client, devices, tmp_path):
+    public, _, admin = devices
+    photo = save_photo(public, admin, SimpleUploadedFile("p.png", PNG))
+    (tmp_path / photo.image.name).unlink()
+    url = reverse("lava.scheduler.device.photo", args=[public.hostname, photo.id])
+    assert client.get(url).status_code == 404
+    api = reverse("api-root", args=["v0.2"]) + f"devices/{public.hostname}/photos/"
+    assert client.get(f"{api}{photo.id}/image/").status_code == 404
+    # The rest of the photo is still listed
+    assert client.get(api).json()[0]["id"] == photo.id
