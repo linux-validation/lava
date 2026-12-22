@@ -279,14 +279,6 @@ def main() -> int:
                 set_trace()
             job.run()
 
-    except LAVAError as exc:
-        if isinstance(exc, LAVABug):
-            # Log LAVABug traceback so that it is easier to debug
-            logger.exception(traceback.format_exc())
-
-        error_help = exc.error_help
-        error_msg = str(exc)
-        error_type = exc.error_type
     except JobEndRequested as exc:
         if exc.result == "complete":
             logger.info("Job ended by lava-job-end")
@@ -295,6 +287,14 @@ def main() -> int:
             error_help = exc.error_help
             error_msg = str(exc)
             error_type = exc.error_type
+    except LAVAError as exc:
+        if isinstance(exc, LAVABug):
+            # Log LAVABug traceback so that it is easier to debug
+            logger.exception(traceback.format_exc())
+
+        error_help = exc.error_help
+        error_msg = str(exc)
+        error_type = exc.error_type
     except BaseException as exc:
         logger.exception(traceback.format_exc())
         error_help = LAVABug.error_help

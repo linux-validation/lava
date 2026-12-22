@@ -22,6 +22,7 @@ from pexpect.popen_spawn import PopenSpawn as PexpectPopenSpawn
 from lava_common.decorators import nottest
 from lava_common.exceptions import (
     InfrastructureError,
+    JobEndRequested,
     JobError,
     LAVABug,
     LAVAError,
@@ -242,6 +243,9 @@ class Pipeline:
                         action.logger.debug(msg)
 
                     new_connection = action.run(connection, action_max_end_time)
+            except JobEndRequested:
+                # not a failure: the test shell ended the job
+                raise
             except LAVATimeoutError as exc:
                 action.logger.exception(str(exc))
                 # allows retries without setting errors, which make the job incomplete.

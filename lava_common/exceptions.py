@@ -103,10 +103,9 @@ class MultinodeProtocolTimeoutError(LAVAError):
     error_type = "MultinodeTimeout"
 
 
-class JobEndRequested(BaseException):
+class JobEndRequested(LAVAError):
     """
     The test shell asked to end the job now, with lava-job-end.
-    Not an Exception, so that no action catches or retries it on the way up.
     """
 
     error_help = "JobEndRequested: The test ended the job as incomplete."

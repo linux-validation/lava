@@ -289,6 +289,7 @@ class TestJobEndRequested(TestRetriesAndFailuresBase):
         self.assertEqual(later_action.num_calls, 0)
         self.assertTrue(finalize_action.ran)
         self.assertFalse(retry_action.errors)
+        self.assertNotIn("fail", end_action.results)
 
 
 class SleepsTimeoutException(JobError):
