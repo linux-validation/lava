@@ -61,11 +61,17 @@ from lava_scheduler_app.attachments import (
     list_attachments,
 )
 from lava_scheduler_app.dbutils import testjob_submission
+from lava_scheduler_app.device_photos import (
+    PhotoRefused,
+    can_change_photos,
+    save_photo,
+)
 from lava_scheduler_app.environment import DEVICES_JINJA_ENV
 from lava_scheduler_app.logutils import logs_instance
 from lava_scheduler_app.models import (
     Alias,
     Device,
+    DevicePhoto,
     DevicesUnavailableException,
     DeviceType,
     DeviceTypeQueueSnapshot,
@@ -1087,6 +1093,94 @@ class DeviceViewSet(viewsets.ModelViewSet):
         else:
             data = {"message": response.content}
             return Response(data, status=response.status_code)
+
+    def _photo(self, device, photo_id):
+        try:
+            return device.photos.select_related("uploaded_by").get(pk=photo_id)
+        except DevicePhoto.DoesNotExist:
+            raise NotFound()
+
+    @action(
+        detail=True,
+        methods=("get", "post"),
+        suffix="photos",
+        permission_classes=(IsAuthenticatedOrReadOnly,),
+    )
+    def photos(self, request, **kwargs):
+        """
+        List the photos of the device, or upload one with a multipart POST of
+        `image` (JPEG, PNG or WebP) and an optional `caption`.
+
+        Anyone who can see the device can see its photos. Uploading needs the
+        permission to change the device.
+        """
+        device = self.get_object()
+        context = {"request": request, "device": device}
+        if request.method == "GET":
+            photos = device.photos.select_related("uploaded_by")
+            return Response(
+                serializers.DevicePhotoSerializer(
+                    photos, many=True, context=context
+                ).data
+            )
+
+        if not can_change_photos(device, request.user):
+            raise PermissionDenied(
+                "Insufficient permissions. Please contact system administrator."
+            )
+        upload = serializers.DevicePhotoUploadSerializer(data=request.data)
+        upload.is_valid(raise_exception=True)
+        try:
+            photo = save_photo(
+                device,
+                request.user,
+                upload.validated_data["image"],
+                upload.validated_data["caption"],
+            )
+        except PhotoRefused as exc:
+            return Response({"detail": str(exc)}, status=exc.status)
+        return Response(
+            serializers.DevicePhotoSerializer(photo, context=context).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(
+        detail=True,
+        methods=("get", "delete"),
+        suffix="photo",
+        url_path=r"photos/(?P<photo_id>\d+)",
+        url_name="photo",
+        permission_classes=(IsAuthenticatedOrReadOnly,),
+    )
+    def photo(self, request, photo_id=None, **kwargs):
+        device = self.get_object()
+        photo = self._photo(device, photo_id)
+        if request.method == "GET":
+            return Response(
+                serializers.DevicePhotoSerializer(
+                    photo, context={"request": request, "device": device}
+                ).data
+            )
+
+        if not can_change_photos(device, request.user):
+            raise PermissionDenied(
+                "Insufficient permissions. Please contact system administrator."
+            )
+        photo.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(
+        detail=True,
+        suffix="photo image",
+        url_path=r"photos/(?P<photo_id>\d+)/image",
+        url_name="photo-image",
+        permission_classes=(IsAuthenticatedOrReadOnly,),
+    )
+    def photo_image(self, request, photo_id=None, **kwargs):
+        photo = self._photo(self.get_object(), photo_id)
+        response = FileResponse(photo.image.open("rb"), content_type=photo.content_type)
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
     @action(detail=True, methods=("get", "post"), suffix="dictionary")
     def dictionary(self, request, **kwargs):

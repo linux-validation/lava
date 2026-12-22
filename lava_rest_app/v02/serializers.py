@@ -164,6 +164,37 @@ class TestJobConfigurationSerializer(serializers.Serializer):
     env_dut = serializers.CharField(read_only=True, allow_null=True)
 
 
+class DevicePhotoSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    caption = serializers.CharField(read_only=True)
+    content_type = serializers.CharField(read_only=True)
+    size = serializers.IntegerField(read_only=True)
+    uploaded_by = serializers.CharField(
+        source="uploaded_by.username", read_only=True, default=None
+    )
+    created = serializers.DateTimeField(read_only=True)
+    url = serializers.SerializerMethodField()
+    image_url = serializers.SerializerMethodField()
+
+    def _photo_url(self, photo, suffix):
+        return rest_reverse(
+            "device-photo" + suffix,
+            kwargs={"pk": self.context["device"].hostname, "photo_id": photo.id},
+            request=self.context["request"],
+        )
+
+    def get_url(self, photo):
+        return self._photo_url(photo, "")
+
+    def get_image_url(self, photo):
+        return self._photo_url(photo, "-image")
+
+
+class DevicePhotoUploadSerializer(serializers.Serializer):
+    image = serializers.FileField()
+    caption = serializers.CharField(required=False, allow_blank=True, default="")
+
+
 class DeviceTypeSummarySerializer(serializers.Serializer):
     name = serializers.CharField(read_only=True)
     idle_devices = serializers.IntegerField(read_only=True)
