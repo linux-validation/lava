@@ -17,6 +17,23 @@
 
 {% block content_columns %}
 <hr/>
+{% if photos %}
+<h3>Photos</h3>
+<div class="row">
+  {% for photo in photos %}
+  {% url 'lava.scheduler.device.photo' device.hostname photo.id as photo_url %}
+  <div class="col-xs-6 col-sm-4 col-md-3">
+    <div class="thumbnail">
+      <a href="{{ photo_url }}"><img src="{{ photo_url }}" alt="{{ photo.caption|default:device.hostname }}" loading="lazy" style="max-height: 200px; width: auto;"></a>
+      <div class="caption">
+        {% if photo.caption %}<p>{{ photo.caption }}</p>{% endif %}
+        <p class="text-muted small">{{ photo.uploaded_by.username|default:"unknown" }}, {{ photo.created|date:"Y-m-d" }}</p>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
 <h3>Recent jobs on {{ device.hostname }}</h3>
   {% render_table recent_job_table %}
 

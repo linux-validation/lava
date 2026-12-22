@@ -98,6 +98,7 @@ from lava_scheduler_app.dbutils import (
 from lava_scheduler_app.logutils import logs_instance
 from lava_scheduler_app.models import (
     Device,
+    DevicePhoto,
     DeviceType,
     LavaLogEntryDevice,
     LavaLogEntryWorker,
@@ -2650,6 +2651,7 @@ def device_detail(request, pk):
         mismatch = True
 
     device_can_change = device.can_change(request.user)
+    photos = device.photos.select_related("uploaded_by")
     latest_device_log = device_logs.first()
     device_health_reason = (
         latest_device_log.get_change_message() if latest_device_log else None
@@ -2663,6 +2665,7 @@ def device_detail(request, pk):
             "recent_job_table": recent_ptable,
             "device_log_table": device_log_ptable,
             "can_change": device_can_change,
+            "photos": photos,
             "bread_crumb_trail": BreadCrumbTrail.leading_to(device_detail, pk=pk),
             "context_help": BreadCrumbTrail.show_help(device_detail, pk="help"),
             "next_device": next_device,
@@ -2671,6 +2674,25 @@ def device_detail(request, pk):
             "template_mismatch": mismatch,
         },
     )
+
+
+def device_photo(request, pk, photo_id):
+    try:
+        device = Device.objects.select_related("device_type").get(pk=pk)
+    except Device.DoesNotExist:
+        raise Http404("No device matches the given query.")
+
+    if not device.can_view(request.user):
+        raise PermissionDenied()
+
+    try:
+        photo = device.photos.get(pk=photo_id)
+    except DevicePhoto.DoesNotExist:
+        raise Http404("No photo matches the given query.")
+
+    response = FileResponse(photo.image.open("rb"), content_type=photo.content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @BreadCrumb("dictionary", parent=device_detail, needs=["pk"])

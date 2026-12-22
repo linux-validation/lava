@@ -16,6 +16,7 @@ from lava_scheduler_app.views import (
     device_dictionary_plain,
     device_health,
     device_list,
+    device_photo,
     device_reports,
     device_type_detail,
     device_type_health_history_log,
@@ -95,6 +96,11 @@ urlpatterns = (
         "device/<str:pk>",
         device_detail,
         name="lava.scheduler.device.detail",
+    ),
+    path(
+        "device/<str:pk>/photos/<int:photo_id>",
+        device_photo,
+        name="lava.scheduler.device.photo",
     ),
     path(
         "device/<str:pk>/devicedict",
