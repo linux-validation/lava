@@ -559,12 +559,15 @@ class TestQDLRamdump(LavaDispatcherTestCase):
             patch(
                 "lava_dispatcher.actions.boot.qdl.usb_device_present",
                 side_effect=[None, None, "900e"],
-            ),
-            patch("lava_dispatcher.actions.boot.qdl.time.sleep") as sleep,
+            ) as present,
+            # Patch qdl's own reference to time, not time.sleep itself, which
+            # threads left over from other tests may call meanwhile.
+            patch("lava_dispatcher.actions.boot.qdl.time") as mock_time,
         ):
             product_id = action._crashdump_product_id("05c6", {"900e"}, "abcdef12")
         self.assertEqual("900e", product_id)
-        self.assertEqual(2, sleep.call_count)
+        self.assertEqual(3, present.call_count)
+        self.assertEqual([call(1), call(1)], mock_time.sleep.call_args_list)
 
     def test_capture_before_power_off_leaves_the_cleanup_alarm(self):
         # Outside cleanup() there is no job-cleanup alarm to put back.
@@ -676,6 +679,7 @@ class TestQDLRamdump(LavaDispatcherTestCase):
             },
         )
         self.assertEqual([RAMDUMP_TIMEOUT], seen)
+
 
 class TestEnterQDLAction(LavaDispatcherTestCase):
     def create_enter_qdl_action(self, enter_commands):
